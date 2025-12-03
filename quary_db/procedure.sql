@@ -1,5 +1,119 @@
 DELIMITER $$
 
+CREATE PROCEDURE register_pelanggan (
+    IN p_name VARCHAR(50),
+    IN p_email VARCHAR(50),
+    IN p_password VARCHAR(50),
+    IN p_no_telp VARCHAR(20),
+    IN p_alamat VARCHAR(100)
+)
+BEGIN
+    DECLARE v_user_id INT;
+    DECLARE v_email_exists INT;
+    
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+        SELECT 'Gagal melakukan registrasi.' AS pesan, FALSE AS success;
+    END;
+
+    START TRANSACTION;
+    
+    SELECT COUNT(*) INTO v_email_exists 
+    FROM users 
+    WHERE email = p_email;
+    
+    IF v_email_exists > 0 THEN
+        ROLLBACK;
+        SELECT 'Email sudah terdaftar!' AS pesan, FALSE AS success;
+    ELSE
+        INSERT INTO users (name, email, password, no_telp, alamat)
+        VALUES (p_name, p_email, p_password, p_no_telp, p_alamat);
+        
+        SET v_user_id = LAST_INSERT_ID();
+        
+        INSERT INTO user_roles (id_user, id_role)
+        VALUES (v_user_id, 3);
+        
+        COMMIT;
+        
+        SELECT 
+            'Registrasi berhasil!' AS pesan, 
+            TRUE AS success,
+            v_user_id AS id_user,
+            p_name AS name,
+            p_email AS email,
+            'Pelanggan' AS role;
+    END IF;
+END
+
+DELIMITER ;
+
+
+DELIMITER $$
+
+CREATE PROCEDURE login_user (
+    IN p_email VARCHAR(50),
+    IN p_password VARCHAR(50)
+)
+BEGIN
+    DECLARE v_user_id INT;
+    DECLARE v_name VARCHAR(50);
+    DECLARE v_password VARCHAR(50);
+    DECLARE v_role_name VARCHAR(50);
+    DECLARE v_no_telp VARCHAR(20);
+    DECLARE v_alamat VARCHAR(100);
+    
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        SELECT 'Terjadi kesalahan saat login' AS pesan, FALSE AS success;
+    END;
+
+    -- Ambil data user dan role
+    SELECT 
+        u.id_user,
+        u.name,
+        u.password,
+        u.no_telp,
+        u.alamat,
+        r.role_name
+    INTO 
+        v_user_id,
+        v_name,
+        v_password,
+        v_no_telp,
+        v_alamat,
+        v_role_name
+    FROM users u
+    JOIN user_roles ur ON u.id_user = ur.id_user
+    JOIN roles r ON ur.id_role = r.id_role
+    WHERE u.email = p_email
+    LIMIT 1;
+    
+    -- Cek apakah user ditemukan
+    IF v_user_id IS NULL THEN
+        SELECT 'Email tidak terdaftar!' AS pesan, FALSE AS success;
+    ELSEIF v_password != p_password THEN
+        SELECT 'Password salah!' AS pesan, FALSE AS success;
+    ELSE
+        -- Login berhasil
+        SELECT 
+            'Login berhasil!' AS pesan,
+            TRUE AS success,
+            v_user_id AS id_user,
+            v_name AS name,
+            p_email AS email,
+            v_no_telp AS no_telp,
+            v_alamat AS alamat,
+            v_role_name AS role;
+    END IF;
+END
+
+
+
+
+DELIMITER $$
+
 CREATE PROCEDURE membeli_mobil (
     IN p_id_pelanggan INT,
     IN p_id_mobil INT,
@@ -80,6 +194,65 @@ END
 
 DELIMITER ;
 
+DELIMITER $$
+
+CREATE PROCEDURE Hapus_mobil (
+    IN p_id_mobil INT,
+    IN p_id_pemilik INT
+
+)
+
+DELIMITER $$
+
+CREATE PROCEDURE update_mobil(
+    IN p_id_mobil INT,
+    IN p_merk VARCHAR(50),
+    IN p_tipe VARCHAR(50),
+    IN p_tahun INT,
+    IN p_harga DECIMAL(15,2),
+    IN p_deskripsi TEXT,
+    IN p_status_mobil VARCHAR(20)
+)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION 
+    BEGIN
+        ROLLBACK;
+        SELECT 'Gagal mengupdate data mobil.' AS pesan, FALSE AS success;
+    END;
+
+    START TRANSACTION;
+
+    IF (SELECT COUNT(*) FROM mobil WHERE id_mobil = p_id_mobil) = 0 THEN
+        ROLLBACK;
+        SELECT 'Mobil tidak ditemukan.' AS pesan, FALSE AS success;
+
+    ELSE
+        UPDATE mobil
+        SET 
+            merk = p_merk,
+            tipe = p_tipe,
+            tahun = p_tahun,
+            harga = p_harga,
+            deskripsi = p_deskripsi
+        WHERE id_mobil = p_id_mobil;
+        IF p_status_mobil IS NOT NULL THEN
+            UPDATE mobil
+            SET status_mobil = p_status_mobil
+            WHERE id_mobil = p_id_mobil;
+        END IF;
+
+        COMMIT;
+
+        SELECT 
+            'Data mobil berhasil diperbarui.' AS pesan, 
+            TRUE AS success,
+            p_id_mobil AS id_mobil;
+    END IF;
+
+END$$
+
+DELIMITER ;
+
 
 
 
@@ -130,8 +303,8 @@ BEGIN
         t.total_harga
     FROM mobil m
     JOIN transaksi t ON m.id_mobil = t.id_mobil
-    JOIN users u ON t.id_user = u.id_user     -- pembeli
-    JOIN users o ON m.id_user = o.id_user     -- pemilik
+    JOIN users u ON t.id_user = u.id_user     
+    JOIN users o ON m.id_user = o.id_user     
     WHERE m.status_mobil = 'terjual'
     ORDER BY t.tanggal_transaksi DESC;
 
@@ -140,10 +313,6 @@ BEGIN
 END
 
 DELIMITER ;
-
-
-
-
 
 -----procedure tampilkan_laporan_penjualan
 DELIMITER $$
@@ -156,33 +325,27 @@ END$$
 --lihat_daftar_mobil_tersedia
 DELIMITER $$
 
+DELIMITER $$
+
+DROP PROCEDURE IF EXISTS lihat_daftar_mobil_tersedia$$
+
 CREATE PROCEDURE lihat_daftar_mobil_tersedia()
 BEGIN
-    -- Handler untuk error SQL
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        SELECT 'Terjadi kesalahan saat menampilkan mobil tersedia, transaksi dibatalkan.' AS pesan;
-    END;
-
-    START TRANSACTION;
-
     SELECT 
-        id_mobil,
-        merk,
-        tipe,
-        tahun,
-        harga,
-        deskripsi,
-        status_mobil,
-        stok
-    FROM mobil
-    WHERE status_mobil = 'tersedia'
-    ORDER BY tahun DESC;
-
-    COMMIT;
-    SELECT 'Daftar mobil tersedia berhasil ditampilkan.' AS pesan;
-END
+        m.id_mobil,
+        m.merk,
+        m.tipe,
+        m.tahun,
+        m.harga,
+        m.deskripsi,
+        m.status_mobil,
+        u.name AS nama_pemilik,
+        u.no_telp AS kontak_pemilik
+    FROM mobil m
+    JOIN users u ON m.id_user = u.id_user
+    WHERE m.status_mobil = 'tersedia'
+    ORDER BY m.id_mobil DESC;
+END$$
 
 DELIMITER ;
 
@@ -303,25 +466,31 @@ BEGIN
 END
 
 DELIMITER ;
----hapsus_mobil
+DROP PROCEDURE IF EXISTS hapus $$
 DELIMITER $$
 
-CREATE PROCEDURE hapus_mobil (IN p_id_mobil INT)
-BEGIN
+CREATE PROCEDURE hapus (IN p_id_mobil INT, IN p_id_user INT)
+proc_end: BEGIN
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
-        SELECT 'Gagal menghapus mobil' AS pesan;
+        SELECT 'Gagal menghapus mobil (SQL Error)' AS pesan;
     END;
-    
+
     START TRANSACTION;
-    
-    -- Hapus mobil berdasarkan ID
-    DELETE FROM mobil WHERE id = p_id_mobil;
-    
+
+    DELETE FROM mobil 
+    WHERE id = p_id_mobil AND id_user = p_id_user;
+
+    IF ROW_COUNT() = 0 THEN
+        ROLLBACK;
+        SELECT 'Mobil tidak ditemukan atau bukan milik user ini' AS pesan;
+        LEAVE proc_end;
+    END IF;
+
     COMMIT;
     SELECT 'Mobil berhasil dihapus' AS pesan;
-END
+END;
 
 DELIMITER ;
 
@@ -461,10 +630,12 @@ CALL lihat_log_aktivitas();
 SELECT * FROM transaksi;
 SELECT * FROM mobil;
 
+CALL update_mobil (3, 'Civic', 'Honda', 2021, 350000000, 'Mobil sedan sporty dengan performa tinggi', 'tersedia');
 
 CALL backup_log_admin(9);
 
 CALL tambah_mobil(6, 'Sigra', 'Daihatsu', 2020, 200000000, 'Mobil keluarga yang nyaman dan irit bahan bakar');
+
 SELECT * FROM user_roles
 
 
@@ -481,8 +652,59 @@ CALL melihat_laporan_penjualan();
 
 SELECT * FROM mobil
 
-CALL membeli_mobil(3, 2, 1);
+CALL membeli_mobil(2, 10, 1);
 
 SELECT * FROM mobil;
 
 SELECT * FROM transaksi;
+
+CALL register_pelanggan(
+    'nofal faza', 
+    'naufal@gmail.com', 
+    'naufal123', 
+    '081234567898', 
+    'Jl. Kenangan No.10, Balikpapan'
+);
+
+CALL login_user('admin1@gmail.com', 'admin123');
+CALL login_user('fajar@gmail.com', 'fajar123');
+CALL login_user('andi@gmail.com', 'andi123');
+
+CALL check_user_role(3);
+
+SELECT 
+    u.id_user,
+    u.name,
+    u.email,
+    r.role_name
+FROM users u
+JOIN user_roles ur ON u.id_user = ur.id_user
+JOIN roles r ON ur.id_role = r.id_role
+ORDER BY r.id_role, u.name;
+
+
+CALL lihat_daftar_mobil_tersedia();
+
+CALL update_user_profile(
+    1, 
+    'Andi Wijaya', 
+    '082345678901', 
+    'Jl. Baru No.99, Balikpapan'
+);
+
+CALL login_user('admin1@gmail.com', 'admin123');
+CALL login_user('fajar@gmail.com', 'fajar123');
+
+CALL lihat_daftar_mobil_tersedia();
+
+CALL lihat_total_belanja_pelanggan(3);
+
+CALL check_user_role(9);
+
+CALL lihat_riwayat_pembelian(1);
+
+CALL membeli_mobil (4,4,1);
+
+CALL hapus_mobil(16);
+
+CALL hapus (10,6)
