@@ -8,17 +8,19 @@ import {
   lihatMobilPemilik,
   lihatMobilTerjual,
   hapusMobil,
+  updateMobil,
 } from "../controllers/mobilcontrollers.js";
 
 const router = express.Router();
 
+router.get("/tersedia", lihatMobilTersedia);
+router.get("/detail/:id", lihatDetailMobil);
+router.get("/terjual", lihatMobilTerjual);
+router.get("/pemilik/:id_user", lihatMobilPemilik);
 router.post("/membeli", membeliMobil);
 router.post("/tambah", tambahMobil);
-router.get("/tersedia", lihatMobilTersedia);
-router.get("/terjual", lihatMobilTerjual);
-router.get("/detail/:id", lihatDetailMobil);
-router.get("/pemilik/:id_user", lihatMobilPemilik);
 router.put("/status", updateStatusMobil);
+router.put("/update/:id_mobil", updateMobil);
 router.delete("/hapus/:id", hapusMobil);
 
 export default router;

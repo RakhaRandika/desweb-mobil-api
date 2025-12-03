@@ -20,12 +20,12 @@ export const membeliMobil = async (req, res) => {
   }
 };
 
-// ...existing code...
+// POST - Tambah mobil
 export const tambahMobil = async (req, res) => {
-  const { id_pemilik, merk, tipe, tahun, harga, deskripsi } = req.body;
+  const { id_user, merk, tipe, tahun, harga, deskripsi } = req.body;
   try {
     const [rows] = await pool.query("CALL tambah_mobil(?, ?, ?, ?, ?, ?)", [
-      id_pemilik,
+      id_user,
       merk,
       tipe,
       tahun,
@@ -38,6 +38,7 @@ export const tambahMobil = async (req, res) => {
   }
 };
 
+// GET - Lihat daftar mobil tersedia
 export const lihatMobilTersedia = async (req, res) => {
   try {
     const [rows] = await pool.query("CALL lihat_daftar_mobil_tersedia()");
@@ -47,6 +48,7 @@ export const lihatMobilTersedia = async (req, res) => {
   }
 };
 
+// GET - Lihat detail mobil
 export const lihatDetailMobil = async (req, res) => {
   const { id } = req.params;
   try {
@@ -57,6 +59,7 @@ export const lihatDetailMobil = async (req, res) => {
   }
 };
 
+// PUT - Update status mobil
 export const updateStatusMobil = async (req, res) => {
   const { id_mobil, status } = req.body;
   try {
@@ -70,6 +73,28 @@ export const updateStatusMobil = async (req, res) => {
   }
 };
 
+export const updateMobil = async (req, res) => {
+  const { id_mobil } = req.params;
+  const { merk, tipe, tahun, harga, deskripsi, status_mobil } = req.body;
+
+  try {
+    const [rows] = await pool.query("CALL update_mobil(?, ?, ?, ?, ?, ?, ?)", [
+      id_mobil,
+      merk,
+      tipe,
+      tahun,
+      harga,
+      deskripsi,
+      status_mobil,
+    ]);
+
+    res.json(rows[0][0]);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+// GET - Lihat mobil pemilik
 export const lihatMobilPemilik = async (req, res) => {
   const { id_user } = req.params;
   try {
@@ -80,6 +105,7 @@ export const lihatMobilPemilik = async (req, res) => {
   }
 };
 
+// GET - Lihat mobil terjual
 export const lihatMobilTerjual = async (req, res) => {
   try {
     const [rows] = await pool.query("CALL melihat_daftar_mobil_terjual()");
@@ -89,11 +115,12 @@ export const lihatMobilTerjual = async (req, res) => {
   }
 };
 
+// DELETE - Hapus mobil
 export const hapusMobil = async (req, res) => {
   const { id } = req.params;
   try {
-    const [rows] = await pool.query("CALL hapus_mobil(?)", [id]);
-    res.json({ message: "Mobil berhasil dihapus", data: rows[0] });
+    await pool.query("CALL hapus_mobil(?)", [id]);
+    res.json({ message: "Mobil berhasil dihapus" });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

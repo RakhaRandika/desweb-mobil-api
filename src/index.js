@@ -1,9 +1,7 @@
 import express from "express";
 import dotenv from "dotenv";
-// import usersRoutes from "./routes/usersRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
 import mobilRoutes from "./routes/mobilRoutes.js";
-// import rolesRoutes from "./routes/rolesRoutes.js";
-// import userRolesRoutes from "./routes/user_rolesRoutes.js";
 import transaksiRoutes from "./routes/transaksiRoutes.js";
 import logAdminRoutes from "./routes/log_adminRoutes.js";
 
@@ -12,18 +10,22 @@ dotenv.config();
 const app = express();
 app.use(express.json());
 
-// Root endpoint
 app.get("/", (req, res) => {
   res.json({
-    message: "Hello",
-    subject: "Manajemen Basis Data",
+    message: "API Beli Mobil",
+    endpoints: {
+      auth: "/api/auth",
+      mobil: "/api/mobil",
+      transaksi: "/api/transaksi",
+      logAdmin: "/api/log-admin",
+    },
   });
 });
 
-// app.use("/api/users", usersRoutes);
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use("/api/auth", authRoutes);
 app.use("/api/mobil", mobilRoutes);
-// app.use("/api/roles", rolesRoutes);
-// app.use("/api/user-roles", userRolesRoutes);
 app.use("/api/transaksi", transaksiRoutes);
 app.use("/api/log-admin", logAdminRoutes);
 
